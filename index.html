@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-edition="basic">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,8 +25,16 @@
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="calc" aria-selected="true">Rechner</button>
+    <button role="tab" data-tab="sum" data-pro>Summation</button>
     <button role="tab" data-tab="iso">Umrechnung</button>
+    <button role="tab" data-tab="reirr" data-pro>Re-Bestrahlung</button>
+    <button role="tab" data-tab="gap" data-pro>Pausen</button>
+    <button role="tab" data-tab="tol" data-pro>Toleranzen</button>
     <button role="tab" data-tab="ref">α/β &amp; Methodik</button>
+    <span class="tab-sep" aria-hidden="true"></span>
+    <button role="tab" data-tab="brachy" data-pro class="tab-minor">Brachytherapie</button>
+    <button role="tab" data-tab="dvh" data-pro class="tab-minor">DVH → EQD2</button>
+    <button role="tab" data-tab="tcp" data-pro class="tab-minor">TCP / NTCP</button>
   </nav>
 </header>
 
@@ -139,6 +147,73 @@
   </div>
 </section>
 
+<!-- ======================= SUMMATION ======================= -->
+<section class="panel" id="panel-sum" data-pro role="tabpanel">
+  <p class="lead">Mehrere Serien (z. B. Primärtherapie + Boost, Vorbestrahlung + Re-Bestrahlung, EBRT + Brachytherapie) für jedes Gewebe separat in BED/EQD2 umrechnen und addieren. Physikalische Dosen unterschiedlicher Fraktionierung dürfen nicht direkt addiert werden.</p>
+  <div class="card">
+    <h2>Serien</h2>
+    <div class="table-scroll">
+      <table class="data" id="s-series">
+        <thead><tr><th>Bezeichnung</th><th>d [Gy]</th><th>n</th><th>D [Gy]</th><th title="Leer = 1× täglich. Bei 2× täglich: Intervall zwischen den Fraktionen in Stunden">2× tgl. Δt [h]</th><th title="Anteil der Vorbelastung, der als erholt angenommen wird (nur für Re-Bestrahlung)">Erholung [%]</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap" class="no-print">
+      <button class="btn small" id="s-add">+ Serie</button>
+      <button class="btn small" id="s-add-brachy" title="Fügt eine typische HDR-Brachytherapie-Serie hinzu">+ HDR-Brachy-Beispiel</button>
+      <span class="note" style="margin:0;align-self:center">LDR/PDR-Serien über den Tab „Brachytherapie“ übernehmen.</span>
+    </div>
+    <p class="note">d = Dosis pro Fraktion <em>am betrachteten Punkt</em> (für Risikoorgane z. B. D<sub>max</sub> bzw. D<sub>0,03cc</sub> aus dem Plan, nicht die Verschreibungsdosis). „Erholung“ reduziert die BED der jeweiligen Serie um den angegebenen Prozentsatz (empirischer Ansatz für Re-Bestrahlungen, z. B. Rückenmark nach ≥ 6 Monaten). Nur mit Literaturbeleg verwenden.</p>
+  </div>
+
+  <div class="card">
+    <h2>Gewebe / Strukturen</h2>
+    <div class="table-scroll">
+      <table class="data" id="s-tissues">
+        <thead><tr><th>Struktur</th><th>α/β [Gy]</th><th title="Reparaturhalbwertszeit – relevant für 2× tgl. und LDR/PDR">T½ [h]</th><th title="Repopulationskorrektur auf die Summe anwenden">Zeitfaktor</th><th title="Optionaler Grenzwert in EQD2">Limit EQD2 [Gy]</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center" class="no-print">
+      <button class="btn small" id="s-tadd">+ Struktur</button>
+      <select id="s-tpreset" class="ab-preset" style="max-width:320px"></select>
+    </div>
+    <div class="subbox" style="margin-top:12px">
+      <div class="lbl" style="margin-bottom:8px">Zeitfaktor (nur für markierte Strukturen)</div>
+      <div class="fields">
+        <div class="field" style="grid-column: span 2"><label for="s-rep">Voreinstellung</label>
+          <select id="s-rep" class="rep-preset" data-tk="s-tk" data-dp="s-dp"></select></div>
+        <div class="field"><label for="s-T">Gesamtzeit T</label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-T" placeholder="auto"><span class="unit">d</span></div>
+          <span class="hint" id="s-T-hint"></span></div>
+        <div class="field"><label for="s-tk">T<sub>k</sub></label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-tk" value="21"><span class="unit">d</span></div></div>
+        <div class="field"><label for="s-dp">D<sub>prolif</sub></label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-dp" value="0.9"><span class="unit">Gy/d</span></div></div>
+      </div>
+    </div>
+    <div class="subbox" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="s-unc"> <span>Unsicherheit: Bereich je Struktur berechnen</span></label>
+      <div class="fields" id="s-unc-box" hidden style="margin-top:8px">
+        <div class="field"><label for="s-unc-ab">α/β ±</label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-unc-ab" value="30"><span class="unit">%</span></div></div>
+        <div class="field"><label for="s-unc-tk">T<sub>k</sub> ±</label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-unc-tk" value="7"><span class="unit">d</span></div></div>
+        <div class="field"><label for="s-unc-dp">D<sub>prolif</sub> ±</label>
+          <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="s-unc-dp" value="0.2"><span class="unit">Gy/d</span></div></div>
+        <div class="field"><label for="s-unc-th">T½ ×/÷</label>
+          <input type="text" inputmode="decimal" class="num" id="s-unc-th" value="1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ergebnis: EQD2 je Struktur</h2>
+    <div class="table-scroll"><table class="data" id="s-result"></table></div>
+    <p class="note">Werte in Gy EQD2 (α/β der jeweiligen Struktur). Unten zusätzlich die Summe als BED.</p>
+  </div>
+</section>
+
 <!-- ======================= UMRECHNUNG ======================= -->
 <section class="panel" id="panel-iso" role="tabpanel">
   <p class="lead">Isoeffektive Umrechnung zwischen Fraktionierungsschemata (gleiche BED für das gewählte Gewebe) und Vorschlagstabelle für eine Ziel-EQD2 – jeweils mit Auswirkung auf ein zweites Gewebe.</p>
@@ -191,6 +266,437 @@
         <p class="note">n wird auf ganze Fraktionen gerundet; die Spalten EQD2 zeigen das tatsächlich erreichte Ergebnis nach Rundung. Ohne Zeitfaktor.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- ======================= BRACHYTHERAPIE ======================= -->
+<section class="panel" id="panel-brachy" data-pro role="tabpanel">
+  <p class="lead">BED/EQD2 für LDR-, PDR- und HDR-Brachytherapie mit Reparaturkinetik (Dale/Thames, exakte Lösung für stückweise konstante Dosisleistung). Ergebnisse lassen sich in die Summation übernehmen, z. B. für EBRT + Brachy.</p>
+  <div class="grid two">
+    <div class="stack">
+      <div class="card">
+        <h2>Verfahren</h2>
+        <div class="fields">
+          <div class="field" style="grid-column: span 2"><label for="b-mode">Modus</label>
+            <select id="b-mode">
+              <option value="ldr">LDR – kontinuierlich</option>
+              <option value="pdr">PDR – gepulst</option>
+              <option value="hdr">HDR – fraktioniert</option>
+            </select></div>
+        </div>
+        <div class="subbox" data-mode="ldr">
+          <div class="fields">
+            <div class="field"><label for="b-rate">Dosisleistung</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-rate" value="0.5"><span class="unit">Gy/h</span></div></div>
+            <div class="field"><label for="b-hours">Dauer</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-hours" value="60"><span class="unit">h</span></div></div>
+          </div>
+        </div>
+        <div class="subbox" data-mode="pdr" hidden>
+          <div class="fields">
+            <div class="field"><label for="b-pdose">Pulsdosis</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-pdose" value="0.6"><span class="unit">Gy</span></div></div>
+            <div class="field"><label for="b-pulses">Pulse</label>
+              <input type="text" inputmode="decimal" class="num" id="b-pulses" value="40"></div>
+            <div class="field"><label for="b-period">Pulsintervall</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-period" value="1"><span class="unit">h</span></div></div>
+            <div class="field"><label for="b-pmin">Pulsdauer</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-pmin" value="10"><span class="unit">min</span></div></div>
+          </div>
+        </div>
+        <div class="subbox" data-mode="hdr" hidden>
+          <div class="fields">
+            <div class="field"><label for="b-hd">Dosis pro Fx</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-hd" value="7"><span class="unit">Gy</span></div></div>
+            <div class="field"><label for="b-hfx">Fx pro Applikation</label>
+              <select id="b-hfx"><option value="1">1</option><option value="2">2 (gleicher Tag)</option></select></div>
+            <div class="field"><label for="b-hint">Intervall</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-hint" value="6"><span class="unit">h</span></div></div>
+          </div>
+        </div>
+        <div class="fields" style="margin-top:12px">
+          <div class="field"><label for="b-apps">Applikationen</label>
+            <input type="text" inputmode="decimal" class="num" id="b-apps" value="1"></div>
+          <div class="field"><label for="b-gap">Abstand der Applikationen</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="b-gap" value="7"><span class="unit">d</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Gewebe</h2>
+        <div class="table-scroll">
+          <table class="data">
+            <thead><tr><th></th><th>α/β [Gy]</th><th>T½ [h]</th><th>Dosisanteil [%]</th></tr></thead>
+            <tbody>
+              <tr><td class="txt">Tumor / Zielpunkt</td>
+                <td class="edit"><input type="text" inputmode="decimal" class="num" id="b-abT" value="10" style="width:70px"></td>
+                <td class="edit"><input type="text" inputmode="decimal" class="num" id="b-thT" value="1.5" style="width:70px"></td>
+                <td>100</td></tr>
+              <tr><td class="txt">Risikoorgan</td>
+                <td class="edit"><input type="text" inputmode="decimal" class="num" id="b-abL" value="3" style="width:70px"></td>
+                <td class="edit"><input type="text" inputmode="decimal" class="num" id="b-thL" value="1.5" style="width:70px"></td>
+                <td class="edit"><input type="text" inputmode="decimal" class="num" id="b-oar" value="70" style="width:70px"></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Dosisanteil = Dosis am Risikoorgan in % der Dosis am Zielpunkt (z. B. Rektum-D2cc relativ zu Punkt A / HR-CTV D90).</p>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <h2>Ergebnis</h2>
+        <div id="b-out"></div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap" class="no-print">
+          <button class="btn small" id="b-toSumT">Zielpunkt → Summation</button>
+          <button class="btn small" id="b-toSumL">Risikoorgan → Summation</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Dosisleistungseffekt</h2>
+        <svg class="plot" id="b-plot" viewBox="0 0 560 280" role="img" aria-label="EQD2 in Abhängigkeit von der Dosisleistung"></svg>
+        <div class="legend" id="b-legend"></div>
+        <p class="note">EQD2 bei gleicher physikalischer Gesamtdosis als Funktion der Dosisleistung (kontinuierliche Bestrahlung). Bei niedriger Dosisleistung profitiert spät reagierendes Gewebe stärker von der Reparatur.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= RE-BESTRAHLUNG ======================= -->
+<section class="panel" id="panel-reirr" data-pro role="tabpanel">
+  <p class="lead">Kumulative Belastung eines Risikoorgans bei Re-Bestrahlung mit zeitabhängiger Erholung der Vorbelastung. Dosen jeweils am Risikoorgan (z. B. D<sub>max</sub> bzw. D<sub>0,03cc</sub>).</p>
+  <div class="card">
+    <h2>Eingaben</h2>
+    <div class="fields">
+      <div class="field" style="grid-column: span 2"><label for="r-preset">Risikoorgan</label>
+        <select id="r-preset" class="ab-preset" data-target="r-ab" data-limit="r-limit"></select></div>
+      <div class="field"><label for="r-ab">α/β</label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="r-ab" value="2"><span class="unit">Gy</span></div></div>
+      <div class="field"><label for="r-limit">Toleranz (kumulativ)</label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="r-limit" value="50"><span class="unit">Gy EQD2</span></div></div>
+      <div class="field" style="grid-column: span 2"><label for="r-model">Erholungsmodell</label>
+        <select id="r-model"></select></div>
+      <div class="field" style="grid-column: span 2" id="r-custom-wrap" hidden><label for="r-custom">Stützpunkte (Monate:% ; …)</label>
+        <input type="text" class="num" id="r-custom" value="0:0; 6:20; 12:40; 24:50"></div>
+    </div>
+
+    <h3>Vorbestrahlungen</h3>
+    <div class="table-scroll">
+      <table class="data compact" id="r-priors">
+        <thead><tr><th>Serie</th><th>d am OAR [Gy]</th><th>n</th><th title="Abstand zum Beginn der geplanten Re-Bestrahlung">Monate vor Re-RT</th><th>EQD2 [Gy]</th><th>Erholung</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:12px; align-items:center; flex-wrap:wrap" class="no-print">
+      <button class="btn small" id="r-add">+ Vorbestrahlung</button>
+      <span class="note" style="margin:0">Jede Serie erholt sich gemäß ihrem Abstand zur geplanten Re-Bestrahlung.</span>
+    </div>
+
+    <h3>Geplante Re-Bestrahlung</h3>
+    <div class="fields">
+      <div class="field"><label for="r-d2">Einzeldosis am OAR</label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="r-d2" value="2"><span class="unit">Gy</span></div></div>
+      <div class="field"><label for="r-n2">Fraktionen</label>
+        <input type="text" inputmode="decimal" class="num" id="r-n2" value="15"></div>
+      <div class="field" style="justify-content:flex-end"><label class="check" style="padding-bottom:8px"><input type="checkbox" id="r-unc"> <span>Unsicherheit</span></label></div>
+      <div class="field r-unc-f"><label for="r-unc-ab">α/β ±</label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="r-unc-ab" value="30"><span class="unit">%</span></div></div>
+      <div class="field r-unc-f"><label for="r-unc-rec">Erholung ±</label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="r-unc-rec" value="10"><span class="unit">%-Pkt.</span></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ergebnis</h2>
+    <div id="r-out"></div>
+  </div>
+
+  <div class="grid two-even" style="margin-top:16px">
+    <div class="card" id="r-nieder-card">
+      <h2>Rückenmark: Kriterien nach Nieder et al. 2006</h2>
+      <div id="r-nieder"></div>
+      <p class="note">Geringes Myelopathierisiko, wenn kumulative BED ≤ 135,5 Gy₂, jede Serie ≤ 98 Gy₂ und alle Intervalle ≥ 6 Monate (α/β = 2 Gy, unabhängig vom oben gewählten α/β).</p>
+    </div>
+    <div class="card">
+      <h2>Erholungsmodell</h2>
+      <svg class="plot" id="r-plot" viewBox="0 0 560 200" role="img" aria-label="Erholung über die Zeit"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= DVH ======================= -->
+<section class="panel" id="panel-dvh" data-pro role="tabpanel">
+  <p class="lead">DVH (z. B. Eclipse-/Monaco-Export, CSV oder Tabelle) einlesen und dosisbinweise in EQD2 umrechnen. Die Verarbeitung erfolgt lokal im Browser.</p>
+  <div class="grid two">
+    <div class="stack">
+      <div class="card">
+        <h2>Daten</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px" class="no-print">
+          <label class="btn small" style="display:inline-block">Datei laden…<input type="file" id="v-file" accept=".txt,.csv,.tsv,.dvh" hidden></label>
+          <button class="btn small" id="v-sample">Beispiel laden</button>
+        </div>
+        <textarea id="v-text" rows="8" spellcheck="false" placeholder="DVH hier einfügen: Spalten Dosis und Volumen (kumulativ oder differentiell)…" style="width:100%; font-family:var(--mono); font-size:13px; padding:8px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--text)"></textarea>
+        <div class="fields" style="margin-top:10px">
+          <div class="field" style="grid-column: span 2"><label for="v-struct">Struktur</label><select id="v-struct"></select></div>
+          <div class="field"><label for="v-dcol">Dosisspalte</label><select id="v-dcol"></select></div>
+          <div class="field"><label for="v-vcol">Volumenspalte</label><select id="v-vcol"></select></div>
+          <div class="field"><label for="v-dunit">Dosiseinheit</label>
+            <select id="v-dunit"><option value="auto">automatisch</option><option value="Gy">Gy</option><option value="cGy">cGy</option></select></div>
+          <div class="field"><label for="v-vunit">Volumeneinheit</label>
+            <select id="v-vunit"><option value="auto">automatisch</option><option value="cc">cm³</option><option value="pct">%</option></select></div>
+          <div class="field"><label for="v-type">DVH-Typ</label>
+            <select id="v-type"><option value="auto">automatisch</option><option value="cum">kumulativ</option><option value="diff">differentiell</option></select></div>
+          <div class="field"><label for="v-tvol">Gesamtvolumen</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="v-tvol" placeholder="bei %"><span class="unit">cm³</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Umrechnung</h2>
+        <div class="fields">
+          <div class="field"><label for="v-n">Fraktionen</label>
+            <input type="text" inputmode="decimal" class="num" id="v-n" value="35"></div>
+          <div class="field" style="grid-column: span 2"><label for="v-preset">Gewebe</label>
+            <select id="v-preset" class="ab-preset" data-target="v-ab"></select></div>
+          <div class="field"><label for="v-ab">α/β</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="v-ab" value="3"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="v-vx">V<sub>x</sub>: x =</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="v-vx" value="50"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="v-gn">gEUD: n</label>
+            <input type="text" inputmode="decimal" class="num" id="v-gn" value="0.09"></div>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="v-lql"> <span>LQ-L oberhalb d<sub>T</sub> =</span>
+          <input type="text" inputmode="decimal" class="num" id="v-dT" value="6" style="width:70px"> Gy</label>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <h2>Kennwerte</h2>
+        <div class="table-scroll"><table class="data" id="v-table"></table></div>
+        <div id="v-msg"></div>
+      </div>
+      <div class="card">
+        <h2>Kumulatives DVH</h2>
+        <svg class="plot" id="v-plot" viewBox="0 0 560 300" role="img" aria-label="Kumulatives DVH physikalisch und EQD2"></svg>
+        <div class="legend" id="v-legend"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= TCP / NTCP ======================= -->
+<section class="panel" id="panel-tcp" data-pro role="tabpanel">
+  <p class="lead">Tumorkontroll- und Normalgewebskomplikationswahrscheinlichkeit. Modellparameter sind populationsbasiert und stark unsicher – Ergebnisse sind als Orientierung und für Planvergleiche gedacht.</p>
+  <div class="grid two">
+    <div class="stack">
+      <div class="card">
+        <h2>TCP</h2>
+        <div class="fields">
+          <div class="field" style="grid-column: span 2"><label for="t-model">Modell</label>
+            <select id="t-model">
+              <option value="lq">Poisson-LQ (α, σα, Klonogene)</option>
+              <option value="gamma">Logistisch (D50, γ50)</option>
+            </select></div>
+          <div class="field"><label for="t-d">Einzeldosis</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-d" value="2"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="t-n">Fraktionen</label>
+            <input type="text" inputmode="decimal" class="num" id="t-n" value="35"></div>
+          <div class="field"><label for="t-ab">α/β Tumor</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-ab" value="10"><span class="unit">Gy</span></div></div>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="t-time"> <span>Zeitfaktor (T automatisch, 5 Fx/Woche)</span></label>
+        <div class="fields" id="t-time-box" hidden style="margin-top:8px">
+          <div class="field"><label for="t-tk">T<sub>k</sub></label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-tk" value="21"><span class="unit">d</span></div></div>
+          <div class="field"><label for="t-dp">D<sub>prolif</sub></label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-dp" value="0.9"><span class="unit">Gy/d</span></div></div>
+        </div>
+        <div class="subbox" data-tmodel="lq">
+          <div class="fields">
+            <div class="field"><label for="t-alpha">α</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-alpha" value="0.3"><span class="unit">Gy⁻¹</span></div></div>
+            <div class="field"><label for="t-sigma">σ<sub>α</sub></label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-sigma" value="0.07"><span class="unit">Gy⁻¹</span></div></div>
+            <div class="field"><label for="t-n0">log₁₀ Klonogene</label>
+              <input type="text" inputmode="decimal" class="num" id="t-n0" value="9"></div>
+          </div>
+        </div>
+        <div class="subbox" data-tmodel="gamma" hidden>
+          <div class="fields">
+            <div class="field"><label for="t-d50">D<sub>50</sub> (EQD2)</label>
+              <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-d50" value="55"><span class="unit">Gy</span></div></div>
+            <div class="field"><label for="t-g50">γ<sub>50</sub></label>
+              <input type="text" inputmode="decimal" class="num" id="t-g50" value="2"></div>
+          </div>
+        </div>
+        <p class="note">Voreingestellte TCP-Parameter sind Beispielwerte, keine Tumorfit-Daten.</p>
+      </div>
+      <div class="card">
+        <h2>NTCP (Lyman-Kutcher-Burman)</h2>
+        <div class="fields">
+          <div class="field" style="grid-column: 1 / -1"><label for="t-npreset">Organ / Endpunkt</label>
+            <select id="t-npreset"></select></div>
+          <div class="field"><label for="t-td50">TD<sub>50</sub></label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-td50" value="76.9"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="t-m">m</label>
+            <input type="text" inputmode="decimal" class="num" id="t-m" value="0.13"></div>
+          <div class="field"><label for="t-nn">n</label>
+            <input type="text" inputmode="decimal" class="num" id="t-nn" value="0.09"></div>
+        </div>
+        <div class="fields" style="margin-top:10px">
+          <div class="field" style="grid-column: span 2"><label for="t-src">Dosis für das Organ</label>
+            <select id="t-src"><option value="manual">gEUD manuell (EQD2)</option><option value="dvh">aus DVH-Tab (EQD2-DVH)</option></select></div>
+          <div class="field"><label for="t-geud">gEUD</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="t-geud" value="60"><span class="unit">Gy</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <h2>Ergebnis</h2>
+        <div class="results" id="t-out"></div>
+        <div id="t-msg"></div>
+      </div>
+      <div class="card">
+        <h2>Dosis-Wirkungs-Kurven</h2>
+        <svg class="plot" id="t-plot" viewBox="0 0 560 300" role="img" aria-label="TCP- und NTCP-Kurven"></svg>
+        <div class="legend" id="t-legend"></div>
+        <p class="note">TCP über der Tumor-EQD2 (gleiche Einzeldosis, variierte Fraktionszahl), NTCP über der gEUD des Organs (EQD2).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PAUSEN ======================= -->
+<section class="panel" id="panel-gap" data-pro role="tabpanel">
+  <p class="lead">Kompensation ungeplanter Bestrahlungspausen bei Tumoren mit relevanter akzelerierter Repopulierung (v. a. Plattenepithelkarzinome Kopf-Hals, Zervix, Lunge). Ziel ist, Tumor-EQD2 <em>und</em> Gesamtbehandlungszeit möglichst wie geplant zu halten, ohne die Spättoxizität zu erhöhen.</p>
+  <div class="grid two">
+    <div class="stack">
+      <div class="card">
+        <h2>Geplantes Schema</h2>
+        <div class="fields">
+          <div class="field"><label for="g-d">Einzeldosis d</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-d" value="2"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="g-n">Fraktionen n</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-n" value="35"><span class="unit">Fx</span></div></div>
+          <div class="field"><label for="g-fxw">Fx pro Woche</label>
+            <input type="text" inputmode="decimal" class="num" id="g-fxw" value="5"></div>
+          <div class="field"><label for="g-T0">Geplante Gesamtzeit</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-T0" placeholder="auto"><span class="unit">d</span></div>
+            <span class="hint" id="g-T0-hint"></span></div>
+        </div>
+        <h3>Radiobiologie</h3>
+        <div class="fields">
+          <div class="field"><label for="g-abT">α/β Tumor</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-abT" value="10"><span class="unit">Gy</span></div></div>
+          <div class="field"><label for="g-abL">α/β spät (OAR)</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-abL" value="3"><span class="unit">Gy</span></div></div>
+          <div class="field" style="grid-column: span 2"><label for="g-rep">Repopulation – Voreinstellung</label>
+            <select id="g-rep" class="rep-preset" data-tk="g-tk" data-dp="g-dp"></select></div>
+          <div class="field"><label for="g-tk">T<sub>k</sub></label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-tk" value="21"><span class="unit">d</span></div></div>
+          <div class="field"><label for="g-dp">D<sub>prolif</sub></label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-dp" value="0.9"><span class="unit">Gy/d</span></div></div>
+          <div class="field"><label for="g-dt">Intervall bei 2× tgl.</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-dt" value="6"><span class="unit">h</span></div></div>
+          <div class="field"><label for="g-thT">T½ Tumor</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-thT" value="0.5"><span class="unit">h</span></div></div>
+          <div class="field"><label for="g-thL">T½ spät</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-thL" value="1.5"><span class="unit">h</span></div>
+            <span class="hint">Rückenmark/ZNS: ≈ 4 h</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Pause</h2>
+        <div class="fields">
+          <div class="field"><label for="g-del">Fx vor der Pause appliziert</label>
+            <input type="text" inputmode="decimal" class="num" id="g-del" value="15"></div>
+          <div class="field"><label for="g-miss">Ausgefallene Fx</label>
+            <input type="text" inputmode="decimal" class="num" id="g-miss" value="3"></div>
+          <div class="field"><label for="g-ext">Verlängerung ΔT</label>
+            <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="g-ext" placeholder="auto"><span class="unit">d</span></div>
+            <span class="hint" id="g-ext-hint"></span></div>
+          <div class="field"><label for="g-rem">Kompensation über n Fx</label>
+            <input type="text" inputmode="decimal" class="num" id="g-rem" placeholder="alle"></div>
+        </div>
+        <p class="note">ΔT = Verschiebung des Behandlungsendes, falls die ausgefallenen Fraktionen einfach hinten angehängt werden. „Kompensation über n Fx“ betrifft Option B (erhöhte Einzeldosis).</p>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <h2>Kompensationsoptionen</h2>
+        <div id="g-out"></div>
+      </div>
+      <div class="card">
+        <h2>Praktische Hinweise (nach RCR 2019)</h2>
+        <ul style="margin:0; padding-left:20px; font-size:14px">
+          <li>Bevorzugt: <strong>Gesamtzeit einhalten</strong> – Bestrahlung am Wochenende/Feiertag oder 2× täglich mit ≥ 6 h Intervall (bei ZNS/Rückenmark länger erwägen), gleiche Einzeldosis.</li>
+          <li>Ist das nicht möglich: Verlängerung minimieren und mit <strong>moderat erhöhter Einzeldosis</strong> der verbleibenden Fraktionen kompensieren – Spättoxizität (α/β ≈ 3) beachten.</li>
+          <li>Reine Zusatzfraktionen nach Behandlungsende sind wegen weiterer Zeitverlängerung am wenigsten effektiv.</li>
+          <li>Pausen möglichst früh erkennen und noch in derselben Woche ausgleichen.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="k-card">
+    <h2>Kalenderplanung</h2>
+    <p class="note" style="margin-top:0">Verwendet Schema und Radiobiologie von oben. Geplante Bestrahlungstage im Kalender anklicken, um sie als <strong>ausgefallen</strong> zu markieren – die Kompensation wird automatisch geplant (max. 2 Fx pro Tag).</p>
+    <div class="fields" style="margin-top:10px">
+      <div class="field"><label for="k-start">Erster Bestrahlungstag</label>
+        <input type="date" id="k-start"></div>
+      <div class="field"><label for="k-country">Feiertage</label>
+        <select id="k-country"><option value="AT">Österreich</option><option value="DE">Deutschland (bundesweit)</option><option value="none">keine</option></select></div>
+      <div class="field" style="grid-column: span 2"><label for="k-extra">Zusätzlich geschlossen (TT.MM.JJJJ; …)</label>
+        <input type="text" class="num" id="k-extra" placeholder="z. B. 24.12.2026; 31.12.2026"></div>
+      <div class="field" style="grid-column: span 2"><label for="k-label">Bezeichnung (für Protokoll)</label>
+        <input type="text" id="k-label" placeholder="z. B. Fall-ID, Zielvolumen"></div>
+    </div>
+    <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:12px">
+      <span class="lbl">Behandlungstage:</span>
+      <span id="k-weekdays" style="display:flex; gap:10px; flex-wrap:wrap"></span>
+    </div>
+    <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:10px">
+      <span class="lbl">Kompensation erlaubt:</span>
+      <label class="check"><input type="checkbox" id="k-sat" checked> Samstag</label>
+      <label class="check"><input type="checkbox" id="k-sun"> Sonntag</label>
+      <label class="check"><input type="checkbox" id="k-hol"> Feiertage</label>
+      <label class="check"><input type="checkbox" id="k-bid" checked> 2× täglich</label>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px" class="no-print">
+      <button class="btn small" id="k-clear">Ausfälle zurücksetzen</button>
+      <button class="btn small" id="k-csv">Termine als CSV</button>
+      <button class="btn small primary" id="k-print">Protokoll drucken / PDF</button>
+    </div>
+    <div class="cal-legend">
+      <span><i class="cal-dot plan"></i>geplant</span>
+      <span><i class="cal-dot missed"></i>ausgefallen</span>
+      <span><i class="cal-dot weekend"></i>Kompensation Wochenende/Feiertag</span>
+      <span><i class="cal-dot bid"></i>2× täglich</span>
+      <span><i class="cal-dot append"></i>angehängt</span>
+      <span><i class="cal-dot hol"></i>Feiertag/geschlossen</span>
+    </div>
+    <div class="cal-wrap" id="k-cal"></div>
+    <div id="k-out" style="margin-top:14px"></div>
+  </div>
+</section>
+
+<!-- ======================= TOLERANZEN ======================= -->
+<section class="panel" id="panel-tol" data-pro role="tabpanel">
+  <p class="lead">Dosis-Volumen-Toleranzen für Risikoorgane. Konventionelle Werte gelten für ≈ 1,8–2 Gy pro Fraktion (≈ EQD2); SBRT-Werte sind physikalische Dosen für die angegebene Fraktionszahl, zusätzlich in EQD2 umgerechnet.</p>
+  <div class="card">
+    <div class="fields">
+      <div class="field" style="grid-column: span 2"><label for="o-regime">Regime</label>
+        <select id="o-regime">
+          <option value="conv">Konventionell (QUANTEC u. a.)</option>
+          <option value="f1">SBRT – 1 Fraktion (TG-101)</option>
+          <option value="f3">SBRT – 3 Fraktionen (TG-101)</option>
+          <option value="f5">SBRT – 5 Fraktionen (TG-101)</option>
+        </select></div>
+      <div class="field" style="grid-column: span 2"><label for="o-filter">Organ suchen</label>
+        <input type="text" id="o-filter" placeholder="z. B. Rückenmark"></div>
+      <div class="field"><label for="o-dT">EQD2 mit LQ-L, d<sub>T</sub></label>
+        <div class="unit-wrap"><input type="text" inputmode="decimal" class="num" id="o-dT" placeholder="aus"><span class="unit">Gy</span></div></div>
+    </div>
+    <div class="table-scroll" style="margin-top:14px"><table class="data" id="o-table"></table></div>
+    <p class="note" id="o-src"></p>
   </div>
 </section>
 
@@ -279,7 +785,10 @@ TCP   = exp(−exp(e·γ<sub>50</sub> − D/D<sub>50</sub>·(e·γ<sub>50</sub> 
 <script src="js/lang-en.js?v=20261016d"></script>
 <script src="js/lq.js?v=20261016d"></script>
 <script src="js/data.js?v=20261016d"></script>
+<script src="js/dvh.js?v=20261016d"></script>
+<script src="js/calendar.js?v=20261016d"></script>
 <script src="js/app.js?v=20261016d"></script>
+<script src="js/app-ext.js?v=20261016d"></script>
 <script src="js/edition.js?v=20261016d"></script>
 </body>
 </html>

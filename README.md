@@ -1,10 +1,8 @@
-# LQ-Rechner (Basisversion)
+# LQ-Rechner
 
-Kostenlose Webversion des LQ-Rechners für die Radioonkologie: BED, EQD2, Isoeffekt-Umrechnung, α/β-Referenz.
+Webversion des LQ-Rechners für die Radioonkologie mit allen Funktionen: BED, EQD2, Isoeffekt-Umrechnung, Summation, Re-Bestrahlung, Pausenkompensation mit Kalender, Toleranzen, Brachytherapie, DVH → EQD2, TCP/NTCP und Unsicherheitsanalyse.
 
 Live: https://dansparker.github.io/radonc/
-
-Die Vollversion (Summation, Re-Bestrahlung, Pausenplanung, Toleranzen, Brachytherapie, DVH, TCP/NTCP) gibt es als Android-App „LQ-Rechner“ bei Google Play.
 
 Lehr- und Ausbildungswerkzeug – nicht für Therapieentscheidungen bestimmt.
 
